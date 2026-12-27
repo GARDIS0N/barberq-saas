@@ -155,6 +155,9 @@ export default function LiveTicketPage() {
       source = new EventSource(
         `/api/realtime/stream?publicToken=${encodeURIComponent(token)}`
       );
+      source.onopen = () => {
+        setConnected(true);
+      };
       source.addEventListener("connected", () => {
         setConnected(true);
       });

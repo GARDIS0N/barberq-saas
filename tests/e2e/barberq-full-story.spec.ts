@@ -24,7 +24,9 @@ test.describe("BarberQ Complete SaaS End-to-End Flow (Tests A–M)", () => {
     await ownerPage.click("#reg-submit");
 
     await expect(ownerPage).toHaveURL(/\/owner/, { timeout: 15000 });
-    await expect(ownerPage.getByText(shopName).first()).toBeVisible();
+    await expect(
+      ownerPage.getByRole("heading", { name: shopName })
+    ).toBeVisible();
 
     // TEST B: Add two barbers via /owner/barbers
     await ownerPage.goto("/owner/barbers");

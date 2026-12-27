@@ -13,11 +13,11 @@ import {
 } from "lucide-react";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { withServiceDb } from "@/lib/db/pool";
-import { formatKES } from "@/lib/utils";
+import { cn, formatKES } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -115,16 +115,24 @@ export default async function HomePage() {
               </p>
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <Link href="/explore">
-                  <Button size="xl" variant="default" className="w-full sm:w-auto">
-                    Find a Barbershop
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
+                <Link
+                  href="/explore"
+                  className={cn(
+                    buttonVariants({ variant: "default", size: "xl" }),
+                    "w-full sm:w-auto"
+                  )}
+                >
+                  Find a Barbershop
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link href="/register">
-                  <Button size="xl" variant="outline" className="w-full sm:w-auto">
-                    Register Your Barbershop
-                  </Button>
+                <Link
+                  href="/register"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "xl" }),
+                    "w-full sm:w-auto"
+                  )}
+                >
+                  Register Your Barbershop
                 </Link>
               </div>
 

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogOut, Menu, X, ExternalLink } from "lucide-react";
 import { BarberQLogo } from "@/components/ui/logo";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -138,16 +138,21 @@ export function AppShell({
 
           <div className="flex items-center gap-2">
             {switcherLink && (
-              <Link href={switcherLink.href} className="hidden sm:inline-flex">
-                <Button variant="outline" size="sm">
-                  {switcherLink.label}
-                </Button>
+              <Link
+                href={switcherLink.href}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "hidden sm:inline-flex"
+                )}
+              >
+                {switcherLink.label}
               </Link>
             )}
-            <Link href="/explore">
-              <Button variant="ghost" size="sm">
-                Public Site
-              </Button>
+            <Link
+              href="/explore"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              Public Site
             </Link>
           </div>
         </header>

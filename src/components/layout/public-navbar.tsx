@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X, Search } from "lucide-react";
 import { BarberQLogo } from "@/components/ui/logo";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -47,15 +47,17 @@ export function PublicNavbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
-          <Link href="/login">
-            <Button variant="ghost" size="sm">
-              Sign in
-            </Button>
+          <Link
+            href="/login"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            Sign in
           </Link>
-          <Link href="/register">
-            <Button variant="default" size="sm">
-              Register Your Barbershop
-            </Button>
+          <Link
+            href="/register"
+            className={buttonVariants({ variant: "default", size: "sm" })}
+          >
+            Register Your Barbershop
           </Link>
         </div>
 
@@ -85,15 +87,19 @@ export function PublicNavbar() {
             ))}
           </div>
           <div className="mt-4 flex flex-col gap-2 border-t border-charcoal/10 pt-4">
-            <Link href="/login" onClick={() => setOpen(false)}>
-              <Button variant="outline" className="w-full">
-                Sign in
-              </Button>
+            <Link
+              href="/login"
+              onClick={() => setOpen(false)}
+              className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+            >
+              Sign in
             </Link>
-            <Link href="/register" onClick={() => setOpen(false)}>
-              <Button variant="default" className="w-full">
-                Register Your Barbershop
-              </Button>
+            <Link
+              href="/register"
+              onClick={() => setOpen(false)}
+              className={cn(buttonVariants({ variant: "default" }), "w-full")}
+            >
+              Register Your Barbershop
             </Link>
           </div>
         </div>

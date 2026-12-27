@@ -191,6 +191,7 @@ export function WorkspaceHub({ mode = "overview" }: { mode?: "overview" | "queue
 
     const connect = () => {
       source = new EventSource(`/api/realtime/stream?branchId=${activeId}`);
+      source.onopen = () => setLiveConnected(true);
       source.addEventListener("connected", () => setLiveConnected(true));
       source.addEventListener("queue_update", () => {
         void loadWorkspace(activeId);

@@ -238,6 +238,193 @@ export default function OwnerBarbersPage() {
           ))
         )}
       </div>
+
+      {/* Staff Workspace Login Invitations */}
+      <StaffAccessPanel branches={branches} barbers={barbers} />
     </div>
+  );
+}
+
+function StaffAccessPanel({
+  branches,
+  barbers,
+}: {
+  branches: Array<{ id: string; name: string }>;
+  barbers: BarberRow[];
+}) {
+  const [staff, setStaff] = useState<
+    Array<{
+      id: string;
+      full_name: string;
+      email: string;
+      role: string;
+      branch_name: string | null;
+    }>
+  >([]);
+  const [invite, setInvite] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    password: "",
+    role: "barber" as "manager" | "barber" | "receptionist",
+    branchId: "",
+    linkBarberId: "",
+  });
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function loadStaff() {
+    const res = await fetch("/api/owner/staff");
+    if (res.ok) {
+      const d = await res.json();
+      setStaff(d.staff || []);
+    }
+  }
+
+  useEffect(() => {
+    void loadStaff();
+  }, []);
+
+  async function handleInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setStatusMsg(null);
+    setErrMsg(null);
+    try {
+      const res = await fetch("/api/owner/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: invite.fullName,
+          email: invite.email,
+          phone: invite.phone,
+          password: invite.password,
+          role: invite.role,
+          branchId: invite.branchId || branches[0]?.id || null,
+          linkBarberId: invite.linkBarberId || null,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        setErrMsg(d.error || "Could not provision staff account");
+        return;
+      }
+      setStatusMsg(
+        `Staff login created for ${invite.email} (${invite.role}). They can now sign in at /login.`
+      );
+      setInvite({
+        fullName: "",
+        email: "",
+        phone: "",
+        password: "",
+        role: "barber",
+        branchId: branches[0]?.id || "",
+        linkBarberId: "",
+      });
+      await loadStaff();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          Staff Workspace Logins &amp; Role Access ({staff.length})
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {statusMsg && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+            {statusMsg}
+          </div>
+        )}
+        {errMsg && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
+            {errMsg}
+          </div>
+        )}
+
+        <form
+          onSubmit={handleInvite}
+          className="grid gap-3 rounded-2xl bg-cream p-4 sm:grid-cols-2 lg:grid-cols-6"
+        >
+          <Input
+            required
+            placeholder="Staff Full Name"
+            value={invite.fullName}
+            onChange={(e) => setInvite({ ...invite, fullName: e.target.value })}
+          />
+          <Input
+            required
+            type="email"
+            placeholder="staff@shop.co.ke"
+            value={invite.email}
+            onChange={(e) => setInvite({ ...invite, email: e.target.value })}
+          />
+          <Input
+            required
+            type="password"
+            minLength={8}
+            placeholder="Temp password (8+)"
+            value={invite.password}
+            onChange={(e) => setInvite({ ...invite, password: e.target.value })}
+          />
+          <Select
+            value={invite.role}
+            onChange={(e) =>
+              setInvite({
+                ...invite,
+                role: e.target.value as "manager" | "barber" | "receptionist",
+              })
+            }
+          >
+            <option value="barber">Barber</option>
+            <option value="receptionist">Receptionist</option>
+            <option value="manager">Manager</option>
+          </Select>
+          <Select
+            value={invite.linkBarberId}
+            onChange={(e) =>
+              setInvite({ ...invite, linkBarberId: e.target.value })
+            }
+          >
+            <option value="">Link to chair (optional)</option>
+            {barbers.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.display_name}
+              </option>
+            ))}
+          </Select>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Adding..." : "Invite Staff"}
+          </Button>
+        </form>
+
+        <div className="space-y-2">
+          {staff.map((m) => (
+            <div
+              key={m.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-charcoal/10 bg-white px-4 py-2.5 text-xs"
+            >
+              <div>
+                <span className="font-bold text-charcoal">{m.full_name}</span>
+                <span className="ml-2 text-charcoal-500">{m.email}</span>
+                {m.branch_name && (
+                  <span className="ml-2 text-charcoal-400">
+                    &bull; {m.branch_name}
+                  </span>
+                )}
+              </div>
+              <Badge variant={m.role === "owner" ? "default" : "lime"}>
+                {m.role}
+              </Badge>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

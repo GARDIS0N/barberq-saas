@@ -102,7 +102,8 @@ export default function WorkspaceCustomersPage() {
                     <th className="py-3 pr-4">Completed Visits</th>
                     <th className="py-3 pr-4">Preferred Barber</th>
                     <th className="py-3 pr-4">Consent</th>
-                    <th className="py-3">Last Visit</th>
+                    <th className="py-3 pr-4">Last Visit</th>
+                    <th className="py-3">Kenya DPA Privacy</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-charcoal/5">
@@ -125,10 +126,43 @@ export default function WorkspaceCustomersPage() {
                           {c.has_consent ? "Consented" : "No Consent"}
                         </Badge>
                       </td>
-                      <td className="py-3 text-xs text-charcoal-500">
+                      <td className="py-3 pr-4 text-xs text-charcoal-500">
                         {c.last_visit_at
                           ? formatNairobiDateTime(c.last_visit_at)
                           : "—"}
+                      </td>
+                      <td className="py-3">
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={`/api/owner/customers/${c.id}/privacy`}
+                            download={`barberq-customer-${c.id.slice(0, 8)}.json`}
+                            className="rounded-lg border border-charcoal/20 px-2.5 py-1 text-xs font-semibold text-forest hover:bg-forest-50"
+                          >
+                            Export JSON
+                          </a>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (
+                                !window.confirm(
+                                  `Erase all personal data for ${c.full_name} under Kenya DPA 2019? This cannot be undone.`
+                                )
+                              ) {
+                                return;
+                              }
+                              const res = await fetch(
+                                `/api/owner/customers/${c.id}/privacy`,
+                                { method: "DELETE" }
+                              );
+                              if (res.ok) {
+                                void load(q);
+                              }
+                            }}
+                            className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                          >
+                            Erase PII
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
