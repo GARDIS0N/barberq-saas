@@ -96,6 +96,39 @@ export default function OwnerServicesPage() {
     await load();
   }
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({
+    name: "",
+    priceKes: 0,
+    durationMinutes: 30,
+  });
+
+  async function saveEdit(id: string) {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/owner/services", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          name: editDraft.name,
+          priceKes: Number(editDraft.priceKes),
+          durationMinutes: Number(editDraft.durationMinutes),
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        setError(d.error || "Could not update service");
+        return;
+      }
+      setEditingId(null);
+      await load();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -206,49 +239,131 @@ export default function OwnerServicesPage() {
             <p className="mt-2">No services created yet. Add your first service above.</p>
           </Card>
         ) : (
-          services.map((s) => (
-            <Card key={s.id} className="p-5 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-heading text-base font-bold text-charcoal">
-                    {s.name}
-                  </h3>
-                  <p className="text-xs text-charcoal-500">
-                    {s.category} &bull; {s.branch_name}
-                  </p>
-                </div>
-                <Badge variant={s.is_active ? "success" : "muted"}>
-                  {s.is_active ? "Active" : "Inactive"}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="font-heading text-xl font-extrabold text-forest">
-                  {formatKES(s.price_kes)}
-                </span>
-                <span className="inline-flex items-center gap-1 text-xs text-charcoal-500">
-                  <Clock className="h-3.5 w-3.5" />
-                  {s.duration_minutes} min
-                </span>
-              </div>
-              <div className="flex items-center justify-between border-t border-charcoal/10 pt-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void toggleService(s)}
-                >
-                  {s.is_active ? "Deactivate" : "Activate"}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-red-600 hover:bg-red-50"
-                  onClick={() => void deleteService(s.id)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </Card>
-          ))
+          services.map((s) => {
+            const isEditing = editingId === s.id;
+            return (
+              <Card key={s.id} className="p-5 space-y-3">
+                {isEditing ? (
+                  <div className="space-y-2.5 text-xs">
+                    <div>
+                      <Label>Service Name</Label>
+                      <Input
+                        value={editDraft.name}
+                        onChange={(e) =>
+                          setEditDraft({ ...editDraft, name: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label>Price (KES)</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={editDraft.priceKes}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              priceKes: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <Label>Duration (min)</Label>
+                        <Input
+                          type="number"
+                          min={5}
+                          max={240}
+                          value={editDraft.durationMinutes}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              durationMinutes: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        disabled={saving}
+                        onClick={() => void saveEdit(s.id)}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEditingId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="font-heading text-base font-bold text-charcoal">
+                          {s.name}
+                        </h3>
+                        <p className="text-xs text-charcoal-500">
+                          {s.category} &bull; {s.branch_name}
+                        </p>
+                      </div>
+                      <Badge variant={s.is_active ? "success" : "muted"}>
+                        {s.is_active ? "Active" : "Inactive"}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-heading text-xl font-extrabold text-forest">
+                        {formatKES(s.price_kes)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs text-charcoal-500">
+                        <Clock className="h-3.5 w-3.5" />
+                        {s.duration_minutes} min
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-charcoal/10 pt-3">
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingId(s.id);
+                            setEditDraft({
+                              name: s.name,
+                              priceKes: s.price_kes,
+                              durationMinutes: s.duration_minutes,
+                            });
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void toggleService(s)}
+                        >
+                          {s.is_active ? "Pause" : "Activate"}
+                        </Button>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-red-600 hover:bg-red-50"
+                        onClick={() => void deleteService(s.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </Card>
+            );
+          })
         )}
       </div>
     </div>

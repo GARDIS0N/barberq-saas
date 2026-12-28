@@ -1,0 +1,73 @@
+name: BarberQ CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Typecheck, Lint, DB & RLS Tests, Production Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: barberq
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d barberq"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/barberq
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_ENV: test
+      BARBERQ_SESSION_SECRET: ci-test-session-secret-0123456789abcdef
+      NOTIFICATION_PROVIDER_MODE: sandbox_test
+      ALLOW_LIVE_NOTIFICATIONS: "false"
+      MPESA_ENVIRONMENT: sandbox
+      ALLOW_LIVE_MPESA: "false"
+      MPESA_WEBHOOK_SECRET: ci-mpesa-webhook-secret
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply PostgreSQL migrations & seed
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+
+      - name: TypeScript strict check
+        run: pnpm typecheck
+
+      - name: ESLint
+        run: pnpm lint
+
+      - name: Run Unit, Integration, Concurrency & RLS Security Tests
+        run: pnpm test
+
+      - name: Next.js production build
+        run: pnpm build
