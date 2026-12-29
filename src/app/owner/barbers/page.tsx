@@ -18,11 +18,19 @@ interface BarberRow {
   average_service_minutes: number;
   total_completed: number;
   avg_rating: string | null;
+  service_ids?: string[];
+}
+
+interface BranchServiceOption {
+  id: string;
+  branch_id: string;
+  name: string;
 }
 
 export default function OwnerBarbersPage() {
   const [barbers, setBarbers] = useState<BarberRow[]>([]);
   const [branches, setBranches] = useState<Array<{ id: string; name: string }>>([]);
+  const [services, setServices] = useState<BranchServiceOption[]>([]);
   const [limit, setLimit] = useState<{
     currentCount: number;
     maxAllowed: number;
@@ -36,13 +44,21 @@ export default function OwnerBarbersPage() {
     phone: "",
     averageServiceMinutes: 30,
   });
+  const [editingBarberId, setEditingBarberId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({
+    displayName: "",
+    specialty: "",
+    averageServiceMinutes: 30,
+    serviceIds: [] as string[],
+  });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function load() {
-    const [bRes, brRes] = await Promise.all([
+    const [bRes, brRes, sRes] = await Promise.all([
       fetch("/api/owner/branches"),
       fetch("/api/owner/barbers"),
+      fetch("/api/owner/services"),
     ]);
     if (bRes.ok) {
       const bd = await bRes.json();
@@ -56,6 +72,10 @@ export default function OwnerBarbersPage() {
       const d = await brRes.json();
       setBarbers(d.barbers || []);
       setLimit(d.limit || null);
+    }
+    if (sRes.ok) {
+      const sd = await sRes.json();
+      setServices(sd.services || []);
     }
   }
 
@@ -93,6 +113,33 @@ export default function OwnerBarbersPage() {
     }
   }
 
+  async function saveBarberEdit(id: string) {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/owner/barbers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          displayName: editDraft.displayName,
+          specialty: editDraft.specialty,
+          averageServiceMinutes: Number(editDraft.averageServiceMinutes),
+          serviceIds: editDraft.serviceIds,
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        setError(d.error || "Could not update barber");
+        return;
+      }
+      setEditingBarberId(null);
+      await load();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function removeBarber(id: string) {
     await fetch(`/api/owner/barbers?id=${id}`, { method: "DELETE" });
     await load();
@@ -107,7 +154,7 @@ export default function OwnerBarbersPage() {
         <p className="text-sm text-charcoal-500">
           {limit
             ? `Using ${limit.currentCount} of ${limit.maxAllowed} barber chair(s) on your ${limit.planName} plan.`
-            : "Add barbers, assign them to branches, and monitor performance."}
+            : "Add barbers, assign them to branches, configure services, and monitor performance."}
         </p>
       </div>
 
@@ -198,44 +245,155 @@ export default function OwnerBarbersPage() {
             <p className="mt-2">No barbers added yet. Add your first barber above.</p>
           </Card>
         ) : (
-          barbers.map((b) => (
-            <Card key={b.id} className="p-5 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-heading text-base font-bold text-charcoal">
-                    {b.display_name}
-                  </h3>
-                  <p className="text-xs font-medium text-forest">{b.specialty}</p>
-                  <p className="text-xs text-charcoal-500">{b.branch_name}</p>
-                </div>
-                <Badge
-                  variant={
-                    b.availability_status === "available"
-                      ? "success"
-                      : b.availability_status === "busy"
-                        ? "default"
-                        : "muted"
-                  }
-                >
-                  {b.availability_status.replace("_", " ")}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between border-t border-charcoal/10 pt-3 text-xs text-charcoal-600">
-                <span>
-                  {b.total_completed} cuts completed
-                  {b.avg_rating ? ` • ★ ${b.avg_rating}` : ""}
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-red-600 hover:bg-red-50"
-                  onClick={() => void removeBarber(b.id)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </Card>
-          ))
+          barbers.map((b) => {
+            const isEditing = editingBarberId === b.id;
+            const branchServices = services.filter((s) => s.branch_id === b.branch_id);
+            return (
+              <Card key={b.id} className="p-5 space-y-3">
+                {isEditing ? (
+                  <div className="space-y-2.5 text-xs">
+                    <div>
+                      <Label>Barber Name</Label>
+                      <Input
+                        value={editDraft.displayName}
+                        onChange={(e) =>
+                          setEditDraft({ ...editDraft, displayName: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Specialty</Label>
+                      <Input
+                        value={editDraft.specialty}
+                        onChange={(e) =>
+                          setEditDraft({ ...editDraft, specialty: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Avg Cut Time (min)</Label>
+                      <Input
+                        type="number"
+                        min={5}
+                        max={240}
+                        value={editDraft.averageServiceMinutes}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            averageServiceMinutes: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </div>
+                    {branchServices.length > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <Label>Assigned Services (leave unchecked for all)</Label>
+                        <div className="max-h-28 space-y-1 overflow-y-auto rounded-xl bg-cream p-2.5">
+                          {branchServices.map((svc) => {
+                            const checked = editDraft.serviceIds.includes(svc.id);
+                            return (
+                              <label
+                                key={svc.id}
+                                className="flex items-center gap-2 text-xs text-charcoal-700"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    const next = e.target.checked
+                                      ? [...editDraft.serviceIds, svc.id]
+                                      : editDraft.serviceIds.filter((x) => x !== svc.id);
+                                    setEditDraft({ ...editDraft, serviceIds: next });
+                                  }}
+                                />
+                                <span>{svc.name}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        disabled={saving}
+                        onClick={() => void saveBarberEdit(b.id)}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEditingBarberId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="font-heading text-base font-bold text-charcoal">
+                          {b.display_name}
+                        </h3>
+                        <p className="text-xs font-medium text-forest">{b.specialty}</p>
+                        <p className="text-xs text-charcoal-500">{b.branch_name}</p>
+                      </div>
+                      <Badge
+                        variant={
+                          b.availability_status === "available"
+                            ? "success"
+                            : b.availability_status === "busy"
+                              ? "default"
+                              : "muted"
+                        }
+                      >
+                        {b.availability_status.replace("_", " ")}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-charcoal-500">
+                      Services:{" "}
+                      {b.service_ids && b.service_ids.length > 0
+                        ? `${b.service_ids.length} assigned`
+                        : "All branch services"}
+                    </p>
+                    <div className="flex items-center justify-between border-t border-charcoal/10 pt-3 text-xs text-charcoal-600">
+                      <span>
+                        {b.total_completed} cuts
+                        {b.avg_rating ? ` • ★ ${b.avg_rating}` : ""}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingBarberId(b.id);
+                            setEditDraft({
+                              displayName: b.display_name,
+                              specialty: b.specialty,
+                              averageServiceMinutes: b.average_service_minutes,
+                              serviceIds: b.service_ids || [],
+                            });
+                          }}
+                        >
+                          Edit &amp; Skills
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600 hover:bg-red-50"
+                          onClick={() => void removeBarber(b.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </Card>
+            );
+          })
         )}
       </div>
 

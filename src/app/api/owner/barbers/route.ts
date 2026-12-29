@@ -31,7 +31,15 @@ export async function GET(request: Request) {
                 (
                   SELECT ROUND(AVG(r.rating)::numeric, 1) FROM public.reviews r
                   WHERE r.barber_id = br.id
-                ) AS avg_rating
+                ) AS avg_rating,
+                COALESCE(
+                  (
+                    SELECT array_agg(bs.service_id)
+                    FROM public.barber_services bs
+                    WHERE bs.barber_id = br.id
+                  ),
+                  ARRAY[]::uuid[]
+                ) AS service_ids
          FROM public.barbers br
          JOIN public.branches b ON b.id = br.branch_id
          WHERE br.organization_id = $1 AND br.deleted_at IS NULL${branchFilter}
@@ -143,6 +151,7 @@ const updateBarberSchema = z.object({
     .optional(),
   isActive: z.boolean().optional(),
   averageServiceMinutes: z.number().int().min(5).max(240).optional(),
+  serviceIds: z.array(z.string().uuid()).optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -178,6 +187,21 @@ export async function PATCH(request: Request) {
         ]
       );
       if (!res.rows[0]) throw new Error("Barber not found");
+
+      if (parsed.serviceIds !== undefined) {
+        await client.query(
+          `DELETE FROM public.barber_services WHERE barber_id = $1 AND organization_id = $2`,
+          [parsed.id, membership.organizationId]
+        );
+        for (const sid of parsed.serviceIds) {
+          await client.query(
+            `INSERT INTO public.barber_services (organization_id, barber_id, service_id)
+             VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+            [membership.organizationId, parsed.id, sid]
+          );
+        }
+      }
+
       return res.rows[0];
     });
 

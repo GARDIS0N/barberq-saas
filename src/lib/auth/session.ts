@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { withServiceDb } from "@/lib/db/pool";
 
 export const SESSION_COOKIE_NAME = "barberq_session";
+export const ACTIVE_ORG_COOKIE_NAME = "barberq_active_org";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export type OrgRole = "owner" | "manager" | "barber" | "receptionist";
@@ -109,6 +110,7 @@ export async function setSessionCookie(userId: string): Promise<void> {
 export async function clearSessionCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
+  cookieStore.delete(ACTIVE_ORG_COOKIE_NAME);
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -119,7 +121,22 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const verified = verifySessionToken(token);
   if (!verified) return null;
 
-  return loadSessionUserById(verified.userId);
+  const user = await loadSessionUserById(verified.userId);
+  if (!user) return null;
+
+  const activeOrgId = cookieStore.get(ACTIVE_ORG_COOKIE_NAME)?.value;
+  if (
+    activeOrgId &&
+    user.memberships.length > 1 &&
+    user.memberships.some((m) => m.organizationId === activeOrgId)
+  ) {
+    user.memberships = [
+      ...user.memberships.filter((m) => m.organizationId === activeOrgId),
+      ...user.memberships.filter((m) => m.organizationId !== activeOrgId),
+    ];
+  }
+
+  return user;
 }
 
 export async function loadSessionUserById(

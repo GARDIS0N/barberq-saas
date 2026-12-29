@@ -50,6 +50,14 @@ export default function OwnerBranchesPage() {
     planName: string;
   } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
+  const [branchDraft, setBranchDraft] = useState({
+    name: "",
+    town: "",
+    area: "",
+    address: "",
+    phone: "",
+  });
   const [editingHoursBranchId, setEditingHoursBranchId] = useState<string | null>(null);
   const [hoursDraft, setHoursDraft] = useState<BranchHour[]>([]);
   const [form, setForm] = useState({
@@ -68,6 +76,36 @@ export default function OwnerBranchesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  async function saveBranchDetails(branchId: string) {
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/owner/branches", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: branchId,
+          name: branchDraft.name,
+          town: branchDraft.town,
+          area: branchDraft.area,
+          address: branchDraft.address,
+          phone: branchDraft.phone,
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        setError(d.error || "Could not update branch details");
+        return;
+      }
+      setEditingBranchId(null);
+      setNotice("Branch details updated.");
+      await load();
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function load() {
     const [res, cRes] = await Promise.all([
@@ -317,6 +355,26 @@ export default function OwnerBranchesPage() {
                       size="sm"
                       variant="outline"
                       onClick={() => {
+                        if (editingBranchId === b.id) {
+                          setEditingBranchId(null);
+                        } else {
+                          setEditingBranchId(b.id);
+                          setBranchDraft({
+                            name: b.name,
+                            town: b.town,
+                            area: b.area || "",
+                            address: b.address || "",
+                            phone: b.phone || "",
+                          });
+                        }
+                      }}
+                    >
+                      {editingBranchId === b.id ? "Close Edit" : "Edit Details"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
                         if (editingHours) {
                           setEditingHoursBranchId(null);
                         } else {
@@ -355,6 +413,72 @@ export default function OwnerBranchesPage() {
                   </p>
                 </div>
               </div>
+
+              {editingBranchId === b.id && (
+                <div className="grid gap-3 border-t border-charcoal/10 pt-4 text-xs sm:grid-cols-2">
+                  <div>
+                    <Label>Branch Name</Label>
+                    <Input
+                      value={branchDraft.name}
+                      onChange={(e) =>
+                        setBranchDraft({ ...branchDraft, name: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Town</Label>
+                    <Input
+                      value={branchDraft.town}
+                      onChange={(e) =>
+                        setBranchDraft({ ...branchDraft, town: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Area / Estate</Label>
+                    <Input
+                      value={branchDraft.area}
+                      onChange={(e) =>
+                        setBranchDraft({ ...branchDraft, area: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Phone (+254)</Label>
+                    <Input
+                      value={branchDraft.phone}
+                      onChange={(e) =>
+                        setBranchDraft({ ...branchDraft, phone: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label>Street Address</Label>
+                    <Input
+                      value={branchDraft.address}
+                      onChange={(e) =>
+                        setBranchDraft({ ...branchDraft, address: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="flex gap-2 sm:col-span-2">
+                    <Button
+                      size="sm"
+                      disabled={saving}
+                      onClick={() => void saveBranchDetails(b.id)}
+                    >
+                      {saving ? "Saving..." : "Save Branch Details"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditingBranchId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               {editingHours && (
                 <div className="space-y-2.5 border-t border-charcoal/10 pt-4">

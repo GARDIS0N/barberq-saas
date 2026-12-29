@@ -40,6 +40,12 @@ export default async function OwnerLayout({
       roleLabel={membership.role.toUpperCase()}
       userEmail={user.email}
       navItems={OWNER_NAV}
+      organizations={user.memberships.map((m) => ({
+        id: m.organizationId,
+        name: m.organizationName,
+        role: m.role,
+      }))}
+      activeOrganizationId={membership.organizationId}
       switcherLink={{ href: "/workspace", label: "Open Live Queue Desk" }}
     >
       {children}

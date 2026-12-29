@@ -39,6 +39,12 @@ export default async function WorkspaceLayout({
       roleLabel={membership.role.toUpperCase()}
       userEmail={user.email}
       navItems={WORKSPACE_NAV}
+      organizations={user.memberships.map((m) => ({
+        id: m.organizationId,
+        name: m.organizationName,
+        role: m.role,
+      }))}
+      activeOrganizationId={membership.organizationId}
       switcherLink={
         isOwnerOrManager
           ? { href: "/owner", label: "Owner Dashboard" }

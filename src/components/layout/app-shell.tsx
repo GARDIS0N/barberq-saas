@@ -22,6 +22,8 @@ interface AppShellProps {
   userEmail: string;
   navItems: NavItem[];
   switcherLink?: { href: string; label: string };
+  organizations?: Array<{ id: string; name: string; role: string }>;
+  activeOrganizationId?: string;
   children: React.ReactNode;
 }
 
@@ -32,6 +34,8 @@ export function AppShell({
   userEmail,
   navItems,
   switcherLink,
+  organizations,
+  activeOrganizationId,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -44,6 +48,17 @@ export function AppShell({
     router.refresh();
   }
 
+  async function handleSwitchOrg(orgId: string) {
+    const res = await fetch("/api/auth/switch-org", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ organizationId: orgId }),
+    });
+    if (res.ok) {
+      window.location.reload();
+    }
+  }
+
   return (
     <div className="flex min-h-screen bg-cream">
       {/* Desktop Sidebar */}
@@ -54,8 +69,27 @@ export function AppShell({
             <div className="mt-4 flex items-center gap-2">
               <Badge variant="lime">{roleLabel}</Badge>
             </div>
-            {subtitle && (
-              <p className="mt-2 text-xs leading-snug text-cream/75">{subtitle}</p>
+            {organizations && organizations.length > 1 ? (
+              <select
+                aria-label="Switch barbershop organization"
+                value={activeOrganizationId}
+                onChange={(e) => void handleSwitchOrg(e.target.value)}
+                className="mt-2.5 w-full rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-limebrand"
+              >
+                {organizations.map((org) => (
+                  <option
+                    key={org.id}
+                    value={org.id}
+                    className="bg-forest text-white"
+                  >
+                    {org.name} ({org.role})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              subtitle && (
+                <p className="mt-2 text-xs leading-snug text-cream/75">{subtitle}</p>
+              )
             )}
           </div>
 
